@@ -12,7 +12,10 @@
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <net/if.h>
+#if !defined(PCLI_GEMINI_MIXED)
+// Linux TUN route ioctls are not part of the Mixed-only iPhoneOS target.
 #include <net/route.h>
+#endif
 #include <netinet/in.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
