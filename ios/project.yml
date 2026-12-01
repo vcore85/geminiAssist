@@ -1,0 +1,47 @@
+# Generate with --project ios/build (build-ipa.sh does this).
+name: GeminiAssist
+options:
+  minimumXcodeGenVersion: "2.44.1"
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  GeminiAssist:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources/App
+      - path: Sources/Core
+      - path: Resources
+        excludes: [Info.plist]
+        buildPhase: resources
+    settings:
+      base:
+        GEMINIASSIST_ROOT: "$(SRCROOT)/.."
+        PRODUCT_NAME: GeminiAssist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.vcore85.geminiassist
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTED_PLATFORMS: iphoneos
+        SDKROOT: iphoneos
+        ARCHS: arm64
+        ONLY_ACTIVE_ARCH: "NO"
+        GENERATE_INFOPLIST_FILE: "NO"
+        INFOPLIST_FILE: "$(GEMINIASSIST_ROOT)/Resources/Info.plist"
+        SWIFT_OBJC_BRIDGING_HEADER: "$(GEMINIASSIST_ROOT)/Native/GeminiAssist-Bridging-Header.h"
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          - '"$(GEMINIASSIST_ROOT)/build/native/libgemini_pcli.a"'
+          - "-lc++"
+          - "-lz"
+          - "-lresolv"
+schemes:
+  GeminiAssist:
+    build:
+      targets:
+        GeminiAssist: all
+    archive:
+      config: Release

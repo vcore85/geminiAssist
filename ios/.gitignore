@@ -1,0 +1,11 @@
+.build/
+build/
+.swiftpm/
+DerivedData/
+*.xcodeproj/
+*.xcworkspace/
+*.ipa
+*.ipa.sha256
+*.p12
+*.mobileprovision
+xcuserdata/

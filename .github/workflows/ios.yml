@@ -1,0 +1,91 @@
+name: iOS unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Prepare XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Check packaging tests and type-check iOS sources
+        run: |
+          python3 -m unittest discover -s ios/scripts -p test_validate_ipa.py
+          mkdir -p ios/build/typecheck-cache
+          xcrun --sdk iphoneos swiftc -typecheck -parse-as-library \
+            -module-name GeminiAssist -swift-version 5 \
+            -target arm64-apple-ios17.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" \
+            -module-cache-path "$PWD/ios/build/typecheck-cache" \
+            -import-objc-header ios/Native/GeminiAssist-Bridging-Header.h \
+            ios/Sources/Core/*.swift ios/Sources/App/*.swift
+
+      - name: Build native arm64 iPhoneOS archive
+        run: bash ios/scripts/build-native.sh
+
+      - name: Run Swift tests, then build unsigned device IPA
+        run: bash ios/scripts/build-ipa.sh
+
+      - name: Validate IPA and record provenance
+        run: |
+          python3 -m unittest discover -s ios/scripts -p test_validate_ipa.py
+          (
+            cd ios/build/artifacts
+            set -- geminiassist-ipad-*-unsigned.ipa
+            [[ $# -eq 1 && -f "$1" ]]
+            python3 ../../scripts/validate-ipa.py "$1"
+            shasum -a 256 -c "$1.sha256"
+          )
+          {
+            printf 'Commit: %s\n' "$GITHUB_SHA"
+            printf 'Run: %s/%s/actions/runs/%s (attempt %s)\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+            printf 'Target: GeminiAssist, Release, arm64 iphoneos, unsigned\n'
+            sw_vers
+            xcodebuild -version
+            printf 'iPhoneOS SDK: '
+            xcrun --sdk iphoneos --show-sdk-version
+            xcodegen --version
+            swift --version
+            cmake --version | head -n 1
+            printf '\nNative/archive, patched source, trust and dependency hashes:\n'
+            shasum -a 256 ios/build/native/libgemini_pcli.a \
+              ios/vendor/pcli/PATCHED.SHA256 ios/vendor/pcli/ORIGINAL.SHA256 \
+              ios/Resources/cacert.pem ios/build/native/downloads/openssl-3.5.8.tar.gz \
+              ios/Native/*.cpp ios/Native/*.h ios/Native/CMakeLists.txt \
+              ios/scripts/build-native.sh ios/scripts/build-ipa.sh
+          } > ios/build/artifacts/provenance.txt
+
+      - name: Upload unsigned IPA, checksum and provenance
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: geminiassist-ios-unsigned-${{ github.sha }}
+          path: |
+            ios/build/artifacts/geminiassist-ipad-*-unsigned.ipa
+            ios/build/artifacts/geminiassist-ipad-*-unsigned.ipa.sha256
+            ios/build/artifacts/provenance.txt
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
