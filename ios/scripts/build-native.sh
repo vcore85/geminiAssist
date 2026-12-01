@@ -69,7 +69,8 @@ cmake --build "$work/core" --parallel "$jobs"
 archive="$work/libgemini_pcli.a"
 xcrun --sdk iphoneos libtool -static -o "$archive" \
   "$work/core/libgemini_pcli_core.a" "$ssl/lib/libssl.a" "$ssl/lib/libcrypto.a"
-xcrun --sdk iphoneos lipo -verify_arch arm64 "$archive"
+# -verify_arch consumes all following arguments as architecture names; input goes first.
+xcrun --sdk iphoneos lipo "$archive" -verify_arch arm64
 
 # Link a throwaway iOS executable against the exact archive. A static archive
 # by itself would not catch a missing reference or an unavailable SDK symbol.
